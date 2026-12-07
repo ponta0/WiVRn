@@ -41,8 +41,9 @@
 #include <openxr/openxr.h>
 
 #ifdef __ANDROID__
+#include "application.h"
+#include "android/jnipp.h"
 #include "android/property.h"
-#include "utils/env.h"
 #include "utils/strings.h"
 #endif
 
@@ -63,6 +64,15 @@ void hmd_traits::init()
 	spdlog::info("    ro.product.model = \"{}\":", model.value_or("<unset>"));
 
 	permissions[feature::microphone] = "android.permission.RECORD_AUDIO";
+
+	jni::object<""> activity(application::native_app()->activity->clazz);
+	auto package_manager = activity.call<jni::object<"android/content/pm/PackageManager">>("getPackageManager");
+	if (package_manager.call<jni::Bool>("hasSystemFeature", jni::string("android.software.xr.api.openxr")))
+	{
+		permissions[feature::hand_tracking] = "android.permission.HAND_TRACKING";
+		permissions[feature::eye_gaze] = "android.permission.EYE_TRACKING_FINE";
+		permissions[feature::face_tracking] = "android.permission.FACE_TRACKING";
+	}
 
 	if (manufacturer == "Oculus")
 	{
@@ -123,11 +133,6 @@ void hmd_traits::init()
 	else if (model == "Lynx-R1")
 	{
 		needs_srgb_conversion = false;
-	}
-
-	else if (manufacturer == "XREAL" and device == "axrpuck") // XREAL Aura
-	{
-		permissions[feature::hand_tracking] = "android.permission.HAND_TRACKING";
 	}
 
 	else if (manufacturer == "Play For Dream" and model == "PFDM MR")
@@ -225,9 +230,6 @@ void hmd_traits::init()
 		{
 			panel_width_override = 3552;
 			controller_profile = "samsung-galaxyxr";
-			permissions[feature::hand_tracking] = "android.permission.HAND_TRACKING";
-			permissions[feature::eye_gaze] = "android.permission.EYE_TRACKING_FINE";
-			permissions[feature::face_tracking] = "android.permission.FACE_TRACKING";
 		}
 	}
 #else // not android
